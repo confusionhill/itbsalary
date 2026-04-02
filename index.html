@@ -1,0 +1,417 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.dash { padding: 1rem 0; }
+.section-title { font-size: 13px; font-weight: 500; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.75rem; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem; }
+.tab { padding: 6px 14px; font-size: 13px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); border-color: var(--color-border-primary); font-weight: 500; }
+.clusters { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-bottom: 1rem; }
+.cluster-card { border-radius: var(--border-radius-lg); border: 0.5px solid var(--color-border-tertiary); padding: 10px 12px; background: var(--color-background-primary); }
+.cluster-badge { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: var(--border-radius-md); margin-bottom: 6px; }
+.cluster-card h3 { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+.cluster-card p { font-size: 11px; color: var(--color-text-secondary); line-height: 1.4; }
+.table-wrap { overflow-x: auto; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { font-size: 11px; font-weight: 500; color: var(--color-text-secondary); text-align: left; padding: 8px 12px; border-bottom: 0.5px solid var(--color-border-tertiary); white-space: nowrap; }
+td { padding: 8px 12px; border-bottom: 0.5px solid var(--color-border-tertiary); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--color-background-secondary); }
+.tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: var(--border-radius-md); font-weight: 500; white-space: nowrap; }
+.tag-a { background: #EAF3DE; color: #3B6D11; }
+.tag-b { background: #E6F1FB; color: #185FA5; }
+.tag-c { background: #FAEEDA; color: #854F0B; }
+.tag-d { background: #FCEBEB; color: #A32D2D; }
+@media (prefers-color-scheme: dark) {
+  .tag-a { background: #27500A; color: #C0DD97; }
+  .tag-b { background: #0C447C; color: #B5D4F4; }
+  .tag-c { background: #633806; color: #FAC775; }
+  .tag-d { background: #791F1F; color: #F7C1C1; }
+}
+.chart-wrap { position: relative; width: 100%; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+.metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 12px; }
+.metric-label { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.metric-value { font-size: 20px; font-weight: 500; }
+.legend-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--color-text-secondary); }
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.filter-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap; }
+.filter-row label { color: var(--color-text-secondary); }
+select { font-size: 13px; padding: 4px 8px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); }
+.note { font-size: 11px; color: var(--color-text-tertiary); margin-top: 6px; }
+</style>
+
+<div class="dash">
+
+<div class="tabs" id="mainTabs">
+  <button class="tab active" onclick="switchTab('table')">All majors + ROI</button>
+  <button class="tab" onclick="switchTab('charts')">Charts</button>
+  <button class="tab" onclick="switchTab('clusters')">Investment tiers</button>
+  <button class="tab" onclick="switchTab('calc')">ROI calculator</button>
+</div>
+
+<div id="tab-table">
+  <div class="filter-row">
+    <label>Filter faculty:</label>
+    <select id="facFilter" onchange="renderTable()">
+      <option value="">All faculties</option>
+      <option value="STEI">STEI</option>
+      <option value="FTI">FTI</option>
+      <option value="FTMD">FTMD</option>
+      <option value="FTSL">FTSL</option>
+      <option value="FTTM">FTTM</option>
+      <option value="FITB">FITB</option>
+      <option value="SAPPK">SAPPK</option>
+    </select>
+    <label>Sort by:</label>
+    <select id="sortBy" onchange="renderTable()">
+      <option value="roi">ROI (fastest)</option>
+      <option value="salary">Salary (highest)</option>
+      <option value="utbk">UTBK (highest)</option>
+      <option value="tier">Tier</option>
+    </select>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Major</th>
+          <th>Faculty</th>
+          <th>Avg salary (fresh grad)</th>
+          <th>Laptop cost</th>
+          <th>UTBK est.</th>
+          <th>ROI payback</th>
+          <th>Tier</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <p class="note">Salary: updated to latest median salaries from ITB tracer chart provided by user. UTBK: updated using latest 2025 faculty cutoff scores (Ganesha campus prioritized over Cirebon where applicable). ROI assumes UKT3 Rp12.5jt/semester × 8 sem + living cost + laptop, paid back at 10% of monthly salary.</p>
+</div>
+
+<div id="tab-charts" style="display:none">
+  <div class="tabs" id="chartTabs">
+    <button class="tab active" onclick="switchChart('utbk_vs_salary')">UTBK vs salary</button>
+    <button class="tab" onclick="switchChart('utbk_vs_roi')">UTBK vs ROI</button>
+    <button class="tab" onclick="switchChart('salary_bar')">Salary ranking</button>
+    <button class="tab" onclick="switchChart('roi_bar')">ROI ranking</button>
+  </div>
+  <div class="legend-row" id="chartLegend"></div>
+  <div class="chart-wrap" id="chartWrap"></div>
+  <p class="note" id="chartNote"></p>
+</div>
+
+<div id="tab-clusters" style="display:none">
+  <div class="clusters" id="clusterGrid"></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Major</th><th>Faculty</th><th>Tier</th><th>Salary</th><th>UTBK</th><th>ROI (yrs)</th></tr>
+      </thead>
+      <tbody id="clusterTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tab-calc" style="display:none">
+  <div style="margin-bottom: 1rem;">
+    <div class="filter-row">
+      <label>Choose major:</label>
+      <select id="calcMajor" onchange="updateCalc()"></select>
+    </div>
+  </div>
+  <div class="metrics" id="calcMetrics"></div>
+  <div class="chart-wrap" style="height: 260px; margin-top: 1rem;">
+    <canvas id="calcChart"></canvas>
+  </div>
+  <p class="note">10% of monthly salary is put toward payback. Includes opportunity cost (forgone income during 4 study years, assumed at 3jt/month minimum wage).</p>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const UKT = 12.5e6;
+const SEMESTERS = 8;
+const LIVING_MONTHLY = 3.5e6;
+const STUDY_YEARS = 4;
+const PAYBACK_PCT = 0.10;
+const FORGONE_MONTHLY = 3e6;
+
+const MAJORS = [
+  { id: 1, name: "Teknik Informatika", fac: "STEI", salary: 11040000.0, laptop: 20e6, utbk: 818.63, tier: "A" },
+  { id: 2, name: "Sistem & Teknologi Informasi", fac: "STEI", salary: 10400000.0, laptop: 20e6, utbk: 818.63, tier: "A" },
+  { id: 3, name: "Teknik Elektro (TTL)", fac: "STEI", salary: 11000000.0, laptop: 15e6, utbk: 756.26, tier: "A" },
+  { id: 4, name: "Teknik Telekomunikasi", fac: "STEI", salary: 12500000.0, laptop: 15e6, utbk: 756.26, tier: "B" },
+  { id: 5, name: "Teknik Biomedis", fac: "STEI", salary: 7000000.0, laptop: 15e6, utbk: 756.26, tier: "B" },
+  { id: 6, name: "Teknik Kimia", fac: "FTI", salary: 12000000.0, laptop: 10e6, utbk: 722.45, tier: "A" },
+  { id: 7, name: "Teknik Industri", fac: "FTI", salary: 9750000.0, laptop: 12e6, utbk: 732.46, tier: "A" },
+  { id: 8, name: "Teknik Fisika", fac: "FTI", salary: 9250000.0, laptop: 12e6, utbk: 722.45, tier: "B" },
+  { id: 9, name: "Manajemen Rekayasa", fac: "FTI", salary: 9050000.0, laptop: 12e6, utbk: 732.46, tier: "A" },
+  { id: 10, name: "Teknik Pangan", fac: "FTI", salary: 7900000.0, laptop: 10e6, utbk: 722.45, tier: "C" },
+  { id: 11, name: "Rekayasa Hayati (Bioenergy)", fac: "FTI", salary: 9750000.0, laptop: 10e6, utbk: 722.45, tier: "C" },
+  { id: 12, name: "Teknik Mesin", fac: "FTMD", salary: 9450000.0, laptop: 12e6, utbk: 801.13, tier: "A" },
+  { id: 13, name: "Teknik Dirgantara", fac: "FTMD", salary: 7650000.0, laptop: 12e6, utbk: 801.13, tier: "B" },
+  { id: 14, name: "Teknik Material", fac: "FTMD", salary: 8800000.0, laptop: 10e6, utbk: 801.13, tier: "B" },
+  { id: 15, name: "Teknik Sipil", fac: "FTSL", salary: 8175000.0, laptop: 8e6, utbk: 773.57, tier: "B" },
+  { id: 16, name: "Teknik Lingkungan", fac: "FTSL", salary: 7500000.0, laptop: 8e6, utbk: 713.11, tier: "B" },
+  { id: 17, name: "Teknik Kelautan", fac: "FTSL", salary: 8150000.0, laptop: 10e6, utbk: 773.57, tier: "A" },
+  { id: 18, name: "Rekayasa Infrastruktur Lingkungan", fac: "FTSL", salary: 7000000.0, laptop: 8e6, utbk: 713.11, tier: "C" },
+  { id: 19, name: "Teknik Perminyakan", fac: "FTTM", salary: 13000000.0, laptop: 10e6, utbk: 820.09, tier: "A" },
+  { id: 20, name: "Teknik Pertambangan", fac: "FTTM", salary: 10125000.0, laptop: 10e6, utbk: 820.09, tier: "A" },
+  { id: 21, name: "Teknik Geofisika", fac: "FTTM", salary: 8000000.0, laptop: 10e6, utbk: 820.09, tier: "A" },
+  { id: 22, name: "Teknik Metalurgi", fac: "FTTM", salary: 10000000.0, laptop: 10e6, utbk: 820.09, tier: "B" },
+  { id: 23, name: "Teknik Geologi", fac: "FITB", salary: 9000000.0, laptop: 8e6, utbk: 743.19, tier: "B" },
+  { id: 24, name: "Teknik Geodesi & Geomatika", fac: "FITB", salary: 7822000.0, laptop: 10e6, utbk: 743.19, tier: "B" },
+  { id: 25, name: "Meteorologi", fac: "FITB", salary: 8000000.0, laptop: 8e6, utbk: 743.19, tier: "C" },
+  { id: 26, name: "Oseanografi", fac: "FITB", salary: 7500000.0, laptop: 8e6, utbk: 743.19, tier: "C" },
+  { id: 27, name: "Arsitektur", fac: "SAPPK", salary: 6000000.0, laptop: 15e6, utbk: 725.06, tier: "C" },
+  { id: 28, name: "Perencanaan Wilayah & Kota", fac: "SAPPK", salary: 7300000.0, laptop: 10e6, utbk: 725.06, tier: "C" },
+];
+
+const TIERS = {
+  A: { label: "Rocket fuel", desc: "High salary + manageable UTBK. Strong financial return.", tagClass: "tag-a", color: "#639922", dotColor: "#639922" },
+  B: { label: "Solid ground", desc: "Decent salary, may take a few extra years to recoup costs.", tagClass: "tag-b", color: "#185FA5", dotColor: "#185FA5" },
+  C: { label: "Passion first", desc: "Lower starting salary — go in for the love, not the math.", tagClass: "tag-c", color: "#BA7517", dotColor: "#BA7517" },
+  D: { label: "Let Allah decide", desc: "The ROI math doesn't favor you, but sometimes the path chooses you.", tagClass: "tag-d", color: "#A32D2D", dotColor: "#A32D2D" },
+};
+
+function calcROI(m) {
+  const totalCost = (UKT * SEMESTERS) + (LIVING_MONTHLY * 12 * STUDY_YEARS) + m.laptop + (FORGONE_MONTHLY * 12 * STUDY_YEARS);
+  const monthly_payback = m.salary * PAYBACK_PCT;
+  const months = Math.ceil(totalCost / monthly_payback);
+  return { totalCost, monthly_payback, years: +(months / 12).toFixed(1) };
+}
+
+function fmtM(n) { return "Rp " + (n/1e6).toFixed(1) + "jt"; }
+function fmtY(y) { return y.toFixed(1) + " yr"; }
+
+function switchTab(t) {
+  ["table","charts","clusters","calc"].forEach(id => {
+    document.getElementById("tab-"+id).style.display = id === t ? "" : "none";
+  });
+  document.querySelectorAll("#mainTabs .tab").forEach((el, i) => {
+    el.classList.toggle("active", ["table","charts","clusters","calc"][i] === t);
+  });
+  if (t === "charts") { activeChart = "utbk_vs_salary"; renderChart(); }
+  if (t === "clusters") renderClusters();
+  if (t === "calc") initCalc();
+}
+
+function renderTable() {
+  const fac = document.getElementById("facFilter").value;
+  const sort = document.getElementById("sortBy").value;
+  let data = MAJORS.filter(m => !fac || m.fac === fac);
+  data = data.map(m => ({ ...m, roi: calcROI(m).years }));
+  if (sort === "roi") data.sort((a,b) => a.roi - b.roi);
+  else if (sort === "salary") data.sort((a,b) => b.salary - a.salary);
+  else if (sort === "utbk") data.sort((a,b) => b.utbk - a.utbk);
+  else data.sort((a,b) => a.tier.localeCompare(b.tier));
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = data.map(m => {
+    const t = TIERS[m.tier];
+    return `<tr>
+      <td style="font-weight:500">${m.name}</td>
+      <td style="color:var(--color-text-secondary)">${m.fac}</td>
+      <td>${fmtM(m.salary)}/mo</td>
+      <td style="color:var(--color-text-secondary)">${fmtM(m.laptop)}</td>
+      <td>${m.utbk}</td>
+      <td style="font-weight:500">${fmtY(m.roi)}</td>
+      <td><span class="tag ${t.tagClass}">${t.label}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+let activeChart = "utbk_vs_salary";
+let chartInstance = null;
+
+function switchChart(c) {
+  activeChart = c;
+  document.querySelectorAll("#chartTabs .tab").forEach((el, i) => {
+    el.classList.toggle("active", ["utbk_vs_salary","utbk_vs_roi","salary_bar","roi_bar"][i] === c);
+  });
+  renderChart();
+}
+
+function renderChart() {
+  const wrap = document.getElementById("chartWrap");
+  const legend = document.getElementById("chartLegend");
+  const noteEl = document.getElementById("chartNote");
+  wrap.innerHTML = "";
+  legend.innerHTML = "";
+
+  const facColors = { STEI: "#3266ad", FTI: "#1D9E75", FTMD: "#D85A30", FTSL: "#D4537E", FTTM: "#BA7517", FITB: "#7F77DD", SAPPK: "#888780" };
+
+  if (activeChart === "salary_bar" || activeChart === "roi_bar") {
+    const sortedData = [...MAJORS].map(m => ({ ...m, roi: calcROI(m).years }));
+    if (activeChart === "salary_bar") sortedData.sort((a,b) => b.salary - a.salary);
+    else sortedData.sort((a,b) => a.roi - b.roi);
+    const h = Math.max(400, sortedData.length * 28 + 80);
+    wrap.style.height = h + "px";
+    const canvas = document.createElement("canvas");
+    canvas.id = "mainChart";
+    wrap.appendChild(canvas);
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: sortedData.map(m => m.name),
+        datasets: [{
+          data: activeChart === "salary_bar" ? sortedData.map(m => +(m.salary/1e6).toFixed(2)) : sortedData.map(m => m.roi),
+          backgroundColor: sortedData.map(m => facColors[m.fac] + "cc"),
+          borderColor: sortedData.map(m => facColors[m.fac]),
+          borderWidth: 1,
+          borderRadius: 4,
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => activeChart === "salary_bar" ? "Rp " + ctx.raw + "jt/mo" : ctx.raw + " years" } } },
+        scales: {
+          x: { ticks: { font: { size: 11 }, color: "#888" }, grid: { color: "rgba(128,128,128,0.1)" } },
+          y: { ticks: { font: { size: 11 }, color: "#555" }, grid: { display: false } }
+        }
+      }
+    });
+    legend.innerHTML = Object.entries(facColors).map(([k,v]) => `<span class="legend-item"><span class="legend-dot" style="background:${v}"></span>${k}</span>`).join("");
+    noteEl.textContent = activeChart === "salary_bar" ? "Average salary from ITB Tracer Study 2023 (angkatan 2016), in juta IDR/month." : "Years to full ROI payback at 10% of monthly salary. Includes tuition, living costs, laptop, and forgone income.";
+  } else {
+    wrap.style.height = "320px";
+    const canvas = document.createElement("canvas");
+    canvas.id = "mainChart";
+    wrap.appendChild(canvas);
+    if (chartInstance) chartInstance.destroy();
+    const datasets = Object.entries(facColors).map(([fac, color]) => ({
+      label: fac,
+      data: MAJORS.filter(m => m.fac === fac).map(m => ({
+        x: m.utbk,
+        y: activeChart === "utbk_vs_salary" ? +(m.salary/1e6).toFixed(2) : calcROI(m).years,
+        name: m.name
+      })),
+      backgroundColor: color + "bb",
+      borderColor: color,
+      pointRadius: 7,
+      pointHoverRadius: 9,
+    }));
+    chartInstance = new Chart(canvas, {
+      type: "scatter",
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            label: ctx => `${ctx.raw.name}: UTBK ${ctx.raw.x} | ${activeChart === "utbk_vs_salary" ? "Rp "+ctx.raw.y+"jt/mo" : ctx.raw.y+" yrs ROI"}`
+          }}
+        },
+        scales: {
+          x: { title: { display: true, text: "UTBK score (estimated)", font: { size: 11 }, color: "#888" }, min: 700, max: 830, ticks: { font: { size: 11 }, color: "#888" }, grid: { color: "rgba(128,128,128,0.1)" } },
+          y: { title: { display: true, text: activeChart === "utbk_vs_salary" ? "Avg salary (juta IDR/mo)" : "ROI payback (years)", font: { size: 11 }, color: "#888" }, ticks: { font: { size: 11 }, color: "#888" }, grid: { color: "rgba(128,128,128,0.1)" } }
+        }
+      }
+    });
+    legend.innerHTML = Object.entries(facColors).map(([k,v]) => `<span class="legend-item"><span class="legend-dot" style="background:${v}"></span>${k}</span>`).join("");
+    noteEl.textContent = activeChart === "utbk_vs_salary" ? "Each dot is a major. Higher UTBK = harder to enter. Higher salary = better financial outcome. Sweet spot: left side of the high-salary band (lower UTBK, higher salary)." : "Lower ROI = faster payback. High UTBK but slow ROI = elite major, modest returns. Hover dots for details.";
+  }
+}
+
+function renderClusters() {
+  const grid = document.getElementById("clusterGrid");
+  grid.innerHTML = ["A","B","C"].map(tier => {
+    const t = TIERS[tier];
+    const count = MAJORS.filter(m => m.tier === tier).length;
+    return `<div class="cluster-card">
+      <span class="cluster-badge tag ${t.tagClass}">${t.label}</span>
+      <h3>${count} majors</h3>
+      <p>${t.desc}</p>
+    </div>`;
+  }).join("");
+
+  const tbody = document.getElementById("clusterTableBody");
+  const sorted = [...MAJORS].sort((a,b) => a.tier.localeCompare(b.tier) || b.salary - a.salary);
+  tbody.innerHTML = sorted.map(m => {
+    const t = TIERS[m.tier];
+    const roi = calcROI(m).years;
+    return `<tr>
+      <td style="font-weight:500">${m.name}</td>
+      <td style="color:var(--color-text-secondary)">${m.fac}</td>
+      <td><span class="tag ${t.tagClass}">${t.label}</span></td>
+      <td>${fmtM(m.salary)}/mo</td>
+      <td>${m.utbk}</td>
+      <td>${fmtY(roi)}</td>
+    </tr>`;
+  }).join("");
+}
+
+let calcChartInstance = null;
+function initCalc() {
+  const sel = document.getElementById("calcMajor");
+  if (sel.options.length === 0) {
+    MAJORS.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = m.name + " (" + m.fac + ")";
+      sel.appendChild(opt);
+    });
+  }
+  updateCalc();
+}
+
+function updateCalc() {
+  const id = +document.getElementById("calcMajor").value;
+  const m = MAJORS.find(x => x.id === id) || MAJORS[0];
+  const { totalCost, monthly_payback, years } = calcROI(m);
+  const metrics = document.getElementById("calcMetrics");
+  metrics.innerHTML = [
+    ["Total investment", fmtM(totalCost)],
+    ["Monthly salary", fmtM(m.salary)],
+    ["Monthly payback (10%)", fmtM(monthly_payback)],
+    ["ROI payback", years.toFixed(1) + " years"],
+    ["UTBK score (est.)", m.utbk],
+    ["Tier", TIERS[m.tier].label],
+  ].map(([l,v]) => `<div class="metric"><div class="metric-label">${l}</div><div class="metric-value" style="font-size:15px">${v}</div></div>`).join("");
+
+  const paybackMonths = Math.ceil(totalCost / monthly_payback);
+  const labels = [], cumPaid = [], costLine = [];
+  const totalRounded = Math.round(totalCost / 1e6 * 10) / 10;
+  for (let mo = 0; mo <= Math.min(paybackMonths + 6, 120); mo++) {
+    labels.push(mo === 0 ? "Grad" : (mo % 12 === 0 ? "Yr " + Math.round(mo/12) : ""));
+    const paid = Math.min(mo * monthly_payback, totalCost);
+    cumPaid.push(+(paid / 1e6).toFixed(1));
+    costLine.push(totalRounded);
+  }
+
+  const canvas = document.getElementById("calcChart");
+  if (calcChartInstance) calcChartInstance.destroy();
+  calcChartInstance = new Chart(canvas, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "Cumulative repaid", data: cumPaid, borderColor: "#1D9E75", backgroundColor: "#1D9E7522", fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 },
+        { label: "Total investment", data: costLine, borderColor: "#E24B4A", borderDash: [5,4], pointRadius: 0, borderWidth: 1.5, fill: false }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => "Rp " + ctx.raw + "jt" } }
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 }, color: "#888", maxRotation: 0, autoSkip: false }, grid: { color: "rgba(128,128,128,0.08)" } },
+        y: { ticks: { font: { size: 10 }, color: "#888", callback: v => "Rp"+v+"jt" }, grid: { color: "rgba(128,128,128,0.08)" } }
+      }
+    }
+  });
+}
+
+renderTable();
+</script>
